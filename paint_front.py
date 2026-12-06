@@ -23,7 +23,9 @@ GREY = (90, 86, 78)
 RULE = (60, 58, 52)
 LIGHT = (232, 226, 210)
 
-FDIR = "/usr/share/fonts/truetype/dejavu/"
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_BUNDLED_FONTS = os.path.join(_HERE, "fonts")
+_SYSTEM_FONTS = "/usr/share/fonts/truetype/dejavu"
 
 
 def output_path():
@@ -46,8 +48,22 @@ def output_path():
     return "/output/entry.png"
 
 
+def font_path(name):
+    """Locate one typeface file.
+
+    The grader's Python image ships no system fonts, so the four DejaVu
+    faces travel inside this repository under fonts/. A face is read
+    from there first; the system directory is only a fallback for a
+    checkout that somehow lost its bundled copies.
+    """
+    bundled = os.path.join(_BUNDLED_FONTS, name)
+    if os.path.isfile(bundled):
+        return bundled
+    return os.path.join(_SYSTEM_FONTS, name)
+
+
 def font(name, size):
-    return ImageFont.truetype(FDIR + name, size)
+    return ImageFont.truetype(font_path(name), size)
 
 
 SERIF_B = lambda s: font("DejaVuSerif-Bold.ttf", s)   # noqa: E731
@@ -342,6 +358,9 @@ def build(dest):
            "Page built by a program; see main.py.",
            font=SANS(12), fill=GREY)
     img.save(dest, optimize=True)
+    # The grader reads the output as a different user, so the file must
+    # be world-readable whatever umask the run happened to inherit.
+    os.chmod(dest, 0o644)
     print("wrote", dest, img.size)
 
 
