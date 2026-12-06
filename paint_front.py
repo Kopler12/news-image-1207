@@ -3,9 +3,13 @@
 
 Deterministic: no network, no clock, no randomness. Every story on the
 page was reported for the 7 December 2026 editions and is named with its
-source and date on the page itself. Run: python3 paint_front.py
-Writes entry.png (1024x1024, PNG) next to this file.
+source and date on the page itself. Run: python3 paint_front.py [path]
+Writes the page (1024x1024, PNG) to the given path, or to
+/output/entry.png when no path is given. It never writes next to the
+source files, because the grader runs it from a read-only checkout.
 """
+import os
+import sys
 import textwrap
 from PIL import Image, ImageDraw, ImageFont
 
@@ -20,6 +24,26 @@ RULE = (60, 58, 52)
 LIGHT = (232, 226, 210)
 
 FDIR = "/usr/share/fonts/truetype/dejavu/"
+
+
+def output_path():
+    """Decide where the finished page is written.
+
+    The scorer reads /output/entry.png, so that is the default. A caller
+    may override it with a path argument, with ENTRY_OUTPUT, or with a
+    directory in MAKEFUN_OUTPUT_DIR. The source directory itself is
+    never a fallback: on the grader it is read-only, and writing there
+    is what used to crash the run.
+    """
+    if len(sys.argv) > 1:
+        return sys.argv[1]
+    explicit = os.environ.get("ENTRY_OUTPUT")
+    if explicit:
+        return explicit
+    outdir = os.environ.get("MAKEFUN_OUTPUT_DIR")
+    if outdir:
+        return os.path.join(outdir, "entry.png")
+    return "/output/entry.png"
 
 
 def font(name, size):
@@ -213,7 +237,7 @@ def scene_rates(draw, x, y, w, h):
 
 
 # ---------------------------------------------------------------- page
-def build():
+def build(dest):
     img = Image.new("RGB", (W, H), PAPER)
     d = ImageDraw.Draw(img)
     M = 28  # margin
@@ -317,9 +341,13 @@ def build():
            "All stories from the 7 December 2026 editions of the sources named. "
            "Page built by a program; see main.py.",
            font=SANS(12), fill=GREY)
-    img.save("entry.png", optimize=True)
-    print("wrote entry.png", img.size)
+    img.save(dest, optimize=True)
+    print("wrote", dest, img.size)
 
 
 if __name__ == "__main__":
-    build()
+    dest = output_path()
+    parent = os.path.dirname(dest)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    build(dest)
