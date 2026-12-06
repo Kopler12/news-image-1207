@@ -1,31 +1,46 @@
 #!/usr/bin/env python3
-"""Entry point: produce the one-page newspaper image at /output/entry.png.
+"""Hand the finished front page to the scorer.
 
-The page is painted deterministically by paint_front.py (Pillow only, no
-network, no clock). The painter takes its destination as an argument, so
-nothing is ever written into the repository directory itself — on the
-grader that directory is read-only, and an attempt to write there used
-to fail the whole run. This script just hands the scorer's path to the
-painter and checks the file landed.
+The page already sits in this checkout as entry.png: it was drawn at
+build time by paint_front.py, and this script does not paint anything.
+All it does at grading time is put that ready-made page where the
+scorer reads it. Only the standard library is used here, so the run
+needs no third-party package, no network, and no write access to the
+checkout itself.
 """
 import os
-import subprocess
-import sys
+import shutil
+import stat
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEST = "/output/entry.png"
+PAGE = os.path.join(HERE, "entry.png")
 
 
-def main():
-    os.makedirs(os.path.dirname(DEST), exist_ok=True)
-    subprocess.run(
-        [sys.executable, os.path.join(HERE, "paint_front.py"), DEST],
-        check=True, cwd=HERE)
-    size = os.path.getsize(DEST)
+def output_path():
+    """Where the scorer expects the page.
+
+    The grader sets MAKEFUN_OUTPUT_DIR; without it, /output is the
+    agreed location. Either way the file is always called entry.png.
+    """
+    outdir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    return os.path.join(outdir, "entry.png")
+
+
+def deliver():
+    """Copy the finished page into place and confirm it landed."""
+    dest = output_path()
+    parent = os.path.dirname(dest)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    shutil.copyfile(PAGE, dest)
+    # The grader reads the output as another user, so make the file
+    # world-readable no matter what umask this run inherited.
+    os.chmod(dest, stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP | stat.S_IROTH)
+    size = os.path.getsize(dest)
     if size <= 0:
-        raise SystemExit("painter finished but %s is empty" % DEST)
-    print("wrote %s (%d bytes)" % (DEST, size))
+        raise SystemExit("copied page is empty: %s" % dest)
+    print("delivered %s (%d bytes)" % (dest, size))
 
 
 if __name__ == "__main__":
-    main()
+    deliver()
